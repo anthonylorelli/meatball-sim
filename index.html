@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Meatball Sandwich Bite Physics — 3D Force Visualization</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231a1512'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%238c341f'/%3E%3Ccircle cx='25' cy='25' r='5' fill='%23b51c12' opacity='0.8'/%3E%3Cpath d='M16 42 L48 22' stroke='%23f59e0b' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <meta
+      name="description"
+      content="Interactive 3D biomechanics and fluid-structure physics simulation of biting into a meatball sandwich with real-time force vector visualization."
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <main class="viewport-stage" aria-label="3D Meatball Sandwich Simulation Viewport">
+        <canvas id="sim-canvas"></canvas>
+        <div id="label-layer" class="label-layer" aria-hidden="true"></div>
+
+        <!-- Floating Top Studio Bar -->
+        <header class="top-bar">
+          <div class="brand-block">
+            <h1>Meatball Sub Bite Dynamics</h1>
+            <span class="brand-sub">3D Soft-Body, Wedge Mechanics &amp; Squeeze-Film Lab</span>
+          </div>
+
+          <div class="toolbar-group" role="toolbar" aria-label="Camera and Display Controls">
+            <button id="cam-perspective" class="pill-btn active" data-cam="perspective">3/4 Studio</button>
+            <button id="cam-cutaway" class="pill-btn" data-cam="cutaway">Side Cutaway</button>
+            <button id="cam-rear" class="pill-btn" data-cam="rear">Rear Exit</button>
+            <button id="cam-top" class="pill-btn" data-cam="top">Top-Down</button>
+            <span class="toolbar-divider" aria-hidden="true"></span>
+            <button id="toggle-xray" class="pill-btn" aria-pressed="false">X-Ray FBD</button>
+            <button id="toggle-labels" class="pill-btn active" aria-pressed="true">Labels</button>
+            <button id="toggle-jaws" class="pill-btn active" aria-pressed="true">Jaws</button>
+          </div>
+        </header>
+
+        <!-- Bottom-Left Real-Time Force Telemetry & Oscilloscope -->
+        <section class="telemetry-dock" aria-label="Live Force Telemetry">
+          <div class="telemetry-header">
+            <span class="telemetry-title">Live Force Oscilloscope</span>
+            <span id="status-chip" class="status-chip">READY</span>
+          </div>
+
+          <div class="metrics-strip">
+            <div class="metric-cell">
+              <span class="metric-label">Wedge Angle θ</span>
+              <span id="metric-wedge" class="metric-value">0.0°</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Static μ<sub>s</sub></span>
+              <span id="metric-mu" class="metric-value">0.12</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Sauce Pressure</span>
+              <span id="metric-pressure" class="metric-value">0.0 kPa</span>
+            </div>
+          </div>
+
+          <div class="criterion-bar-wrap">
+            <div class="criterion-row">
+              <span>Blowout Ratio: F<sub>drive</sub> / F<sub>resist</sub></span>
+              <span id="criterion-val" class="control-val">0.00×</span>
+            </div>
+            <div class="criterion-track" title="Vertical line marks critical slip threshold (1.0x)">
+              <div id="criterion-fill" class="criterion-fill"></div>
+              <div class="criterion-threshold"></div>
+            </div>
+          </div>
+
+          <canvas id="force-chart"></canvas>
+        </section>
+
+        <div class="orbit-hint">Drag to orbit · Scroll to zoom · B to bite · R to reset</div>
+      </main>
+
+      <!-- Right Control Panel -->
+      <aside class="control-rail" aria-label="Simulation Controls">
+        <!-- Primary Bite & Playback Controls -->
+        <section class="section-block">
+          <div class="section-heading">
+            <span>Bite Control</span>
+            <span id="sim-clock" class="control-val">0.00 s</span>
+          </div>
+
+          <div class="action-row">
+            <button id="btn-bite" class="btn-primary">Bite Sandwich</button>
+            <button id="btn-pause" class="btn-secondary" title="Pause / Resume (Space)">Pause</button>
+            <button id="btn-reset" class="btn-secondary" title="Reset Sandwich (R)">Reset</button>
+          </div>
+
+          <div class="control-item">
+            <div class="control-label-row">
+              <label class="control-label" for="slider-closure">Manual Bite Scrub</label>
+              <span id="val-closure" class="control-val">0%</span>
+            </div>
+            <input id="slider-closure" type="range" min="0" max="1" step="0.01" value="0" />
+          </div>
+
+          <div class="control-item">
+            <div class="control-label-row">
+              <span class="control-label">Playback Speed</span>
+              <span id="val-speed" class="control-val">0.45×</span>
+            </div>
+            <div class="speed-row">
+              <button class="speed-btn" data-speed="0.15">0.15×</button>
+              <button class="speed-btn" data-speed="0.3">0.30×</button>
+              <button class="speed-btn active" data-speed="0.45">0.45×</button>
+              <button class="speed-btn" data-speed="1.0">1.0×</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Physics Scenario Presets -->
+        <section class="section-block">
+          <div class="section-heading">
+            <span>Scenarios</span>
+          </div>
+          <div class="preset-grid">
+            <button id="preset-blowout" class="preset-btn active" data-preset="blowout">
+              <span class="preset-name">Classic Blowout</span>
+              <span class="preset-hint">Saucy &amp; crispy — launches M4</span>
+            </button>
+            <button id="preset-proGrip" class="preset-btn" data-preset="proGrip">
+              <span class="preset-name">Pro Pinch Grip</span>
+              <span class="preset-hint">Rear counter-wedge stops slip</span>
+            </button>
+            <button id="preset-cheeseLock" class="preset-btn" data-preset="cheeseLock">
+              <span class="preset-name">Mozzarella Lock</span>
+              <span class="preset-hint">Gooey tethers resist thrust</span>
+            </button>
+            <button id="preset-directChomp" class="preset-btn" data-preset="directChomp">
+              <span class="preset-name">Direct Chomp</span>
+              <span class="preset-hint">Bite directly on Meatball #1</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Physical Parameters -->
+        <section class="section-block">
+          <div class="section-heading">
+            <span>Sandwich &amp; Jaw Physics</span>
+          </div>
+
+          <div class="control-item">
+            <div class="control-label-row">
+              <label class="control-label" for="slider-bite-force">Max Bite Force</label>
+              <span id="val-bite-force" class="control-val">115 N</span>
+            </div>
+            <input id="slider-bite-force" type="range" min="25" max="160" step="1" value="115" />
+          </div>
+
+          <div class="control-item">
+            <div class="control-label-row">
+              <label class="control-label" for="slider-sauce">Marinara Lubrication</label>
+              <span id="val-sauce" class="control-val">82% (μ=0.12)</span>
+            </div>
+            <input id="slider-sauce" type="range" min="0" max="1" step="0.01" value="0.82" />
+          </div>
+
+          <div class="control-item">
+            <div class="control-label-row">
+              <label class="control-label" for="slider-crust">Crust Stiffness (EI)</label>
+              <span id="val-crust" class="control-val">78% (Crispy)</span>
+            </div>
+            <input id="slider-crust" type="range" min="0.1" max="1" step="0.01" value="0.78" />
+          </div>
+
+          <div class="control-item">
+            <div class="control-label-row">
+              <label class="control-label" for="slider-cheese">Melted Cheese Pull</label>
+              <span id="val-cheese" class="control-val">25%</span>
+            </div>
+            <input id="slider-cheese" type="range" min="0" max="1" step="0.01" value="0.25" />
+          </div>
+
+          <div class="control-item">
+            <div class="control-label-row">
+              <label class="control-label" for="slider-bite-x">Bite Position</label>
+              <span id="val-bite-x" class="control-val">Front Tip</span>
+            </div>
+            <input id="slider-bite-x" type="range" min="-8.4" max="-3.6" step="0.1" value="-7.4" />
+          </div>
+
+          <label class="toggle-row" for="toggle-rear-grip">
+            <div class="toggle-text">
+              <span class="toggle-title">Rear Pinch Grip</span>
+              <span class="toggle-sub">Pinch back of roll to create counter-wedge</span>
+            </div>
+            <span class="switch">
+              <input id="toggle-rear-grip" type="checkbox" />
+              <span class="switch-slider"></span>
+            </span>
+          </label>
+        </section>
+
+        <!-- Force Vector Legend & Layer Toggles -->
+        <section class="section-block">
+          <div class="section-heading">
+            <span>Total Forces (Click to Toggle)</span>
+          </div>
+          <div id="force-legend" class="force-list"></div>
+
+          <div class="equation-note">
+            Ejection occurs when wedge thrust plus sauce pressure exceeds friction and cheese tethers:
+            <br />
+            <code>F_N·sin(θ) + F_sauce &gt; μ_s·F_N + F_cheese + F_grip</code>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
