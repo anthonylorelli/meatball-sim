@@ -38,3 +38,10 @@ To create a production build:
 npm run build
 npm run preview
 ```
+
+## Deployment (GitHub Pages CD)
+
+Pushes to `main` automatically build and deploy the production bundle to GitHub Pages via `.github/workflows/deploy-pages.yml`:
+
+- **Live URL**: https://anthonylorelli.github.io/meatball-sim/
+
